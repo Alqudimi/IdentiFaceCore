@@ -7,7 +7,7 @@ Uses ArcFace model for high-accuracy face embeddings.
 """
 
 import numpy as np
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Dict, Any
 import cv2
 import logging
 
@@ -129,19 +129,45 @@ class InsightFaceRecognizer(BaseFaceRecognizer):
                 if distance < min_distance:
                     min_distance = distance
                     best_face = face
-            
             if best_face is not None:
-                # Use InsightFace's built-in alignment
-                # Extract aligned face (112x112 is standard for ArcFace)
-                aligned_face = cv2.resize(image[y:y+h, x:x+w], (112, 112))
+                # Use InsightFace's built-in alignment (112x112)
+                from insightface.utils import face_align
+                aligned_face = face_align.norm_crop(image, landmark=best_face.kps, image_size=112)
                 return aligned_face
-            
             return None
             
         except Exception as e:
             logger.error(f"Face alignment failed: {str(e)}")
             return None
     
+    def get_landmarks(self, image: np.ndarray, bbox: Tuple[int, int, int, int]) -> Optional[Dict[str, Any]]:
+        """Extract landmarks using InsightFace."""
+        if not self.model_loaded:
+            return None
+        try:
+            faces = self.app.get(image)
+            x, y, w, h = bbox
+            target_bbox = [x, y, x + w, y + h]
+            best_face = None
+            min_distance = float('inf')
+            for face in faces:
+                face_bbox = face.bbox.astype(int)
+                distance = np.sum(np.abs(face_bbox - target_bbox))
+                if distance < min_distance:
+                    min_distance = distance
+                    best_face = face
+            
+            if best_face is not None:
+                return {
+                    "kps": best_face.kps.tolist(),
+                    "landmark_3d_68": best_face.landmark_3d_68.tolist() if hasattr(best_face, 'landmark_3d_68') else None,
+                    "pose": best_face.pose.tolist() if hasattr(best_face, 'pose') else None
+                }
+            return None
+        except Exception as e:
+            logger.error(f"Landmark extraction failed: {str(e)}")
+            return None
+
     def get_embedding(self, face_image: np.ndarray) -> Optional[List[float]]:
         """
         Extract face embedding using InsightFace ArcFace model.

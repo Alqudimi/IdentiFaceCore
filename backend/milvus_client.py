@@ -243,14 +243,16 @@ class MilvusClient:
             return False
     
     def search_similar(self, query_embedding: List[float], top_k: int = 5,
-                      similarity_threshold: float = 0.6) -> List[Tuple[str, float, Dict[str, Any]]]:
+                      similarity_threshold: float = 0.6,
+                      expr: Optional[str] = None) -> List[Tuple[str, float, Dict[str, Any]]]:
         """
-        Search for similar face embeddings.
+        Search for similar face embeddings with optional filtering.
         
         Args:
             query_embedding: Query embedding vector.
             top_k: Number of top similar embeddings to return.
             similarity_threshold: Minimum similarity threshold.
+            expr: Boolean expression for filtering (e.g., 'user_id == "emp_001"').
             
         Returns:
             List[Tuple[str, float, Dict[str, Any]]]: List of (id, similarity, metadata) tuples.
@@ -273,6 +275,7 @@ class MilvusClient:
                 anns_field="embedding",
                 param=search_params,
                 limit=top_k,
+                expr=expr,
                 output_fields=["metadata"]
             )
             
@@ -295,17 +298,17 @@ class MilvusClient:
                         matches.append((embedding_id, similarity, metadata))
             
             return matches
-            
         except Exception as e:
             logger.error(f"Failed to search similar embeddings: {str(e)}")
             return []
     
-    def delete_embedding(self, embedding_id: str) -> bool:
+    def delete_embedding(self, embedding_id: Optional[str] = None, expr: Optional[str] = None) -> bool:
         """
-        Delete a face embedding from the collection.
+        Delete face embeddings by ID or expression.
         
         Args:
             embedding_id: Unique identifier of the embedding to delete.
+            expr: Boolean expression for deletion (e.g., 'metadata LIKE "%department: IT%"').
             
         Returns:
             bool: True if deletion successful, False otherwise.
@@ -314,16 +317,20 @@ class MilvusClient:
             if self.collection is None:
                 raise RuntimeError("Collection not initialized")
             
-            # Delete by ID
-            expr = f'id == "{embedding_id}"'
-            self.collection.delete(expr)
+            if not embedding_id and not expr:
+                raise ValueError("Either embedding_id or expr must be provided")
+            
+            # Determine deletion expression
+            delete_expr = expr if expr else f'id == "{embedding_id}"'
+            
+            # Delete data
+            self.collection.delete(delete_expr)
             
             # Flush to ensure deletion is applied
             self.collection.flush()
             
-            logger.debug(f"Deleted embedding {embedding_id}")
+            logger.debug(f"Deleted embeddings matching: {delete_expr}")
             return True
-            
         except Exception as e:
             logger.error(f"Failed to delete embedding: {str(e)}")
             return False

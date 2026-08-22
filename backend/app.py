@@ -287,15 +287,51 @@ def recognize_face():
             "matches": []
         }), 500
 
+@app.route('/face/delete', methods=['DELETE'])
+def delete_faces():
+    """Delete face embeddings by ID or filter expression."""
+    try:
+        if not system_initialized:
+            return jsonify({"success": False, "message": "System not initialized"}), 503
+        
+        request_data = request.get_json() or {}
+        embedding_id = request_data.get('embedding_id')
+        expr = request_data.get('filter_expr')
+        
+        if not embedding_id and not expr:
+            return jsonify({"success": False, "message": "Provide embedding_id or filter_expr"}), 400
+            
+        # Delete from Milvus
+        success = milvus_client.delete_embedding(embedding_id=embedding_id, expr=expr)
+        
+        if success:
+            logger.info(f"Deletion successful. ID: {embedding_id}, Expr: {expr}")
+            return jsonify({
+                "success": True,
+                "message": "Deletion successful"
+            }), 200
+        else:
+            return jsonify({
+                "success": False,
+                "message": "Failed to delete"
+            }), 500
+            
+    except Exception as e:
+        logger.error(f"Face deletion failed: {str(e)}")
+        return jsonify({
+            "success": False,
+            "message": f"Deletion failed: {str(e)}"
+        }), 500
+
 @app.route('/face/delete/<embedding_id>', methods=['DELETE'])
 def delete_face(embedding_id: str):
-    """Delete a face embedding."""
+    """Delete a single face embedding by ID."""
     try:
         if not system_initialized:
             return jsonify({"success": False, "message": "System not initialized"}), 503
         
         # Delete from Milvus
-        success = milvus_client.delete_embedding(embedding_id)
+        success = milvus_client.delete_embedding(embedding_id=embedding_id)
         
         if success:
             logger.info(f"Face embedding deleted: {embedding_id}")

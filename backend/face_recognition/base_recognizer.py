@@ -7,7 +7,7 @@ This provides a unified interface for different face recognition libraries.
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Dict, Any
 import numpy as np
 
 class BaseFaceRecognizer(ABC):
@@ -67,6 +67,19 @@ class BaseFaceRecognizer(ABC):
             np.ndarray: Aligned face image, or None if alignment failed.
         """
         pass
+    
+    def get_landmarks(self, image: np.ndarray, bbox: Tuple[int, int, int, int]) -> Optional[Dict[str, Any]]:
+        """
+        Extract facial landmarks for a given bounding box.
+        
+        Args:
+            image: Input image as numpy array.
+            bbox: Bounding box coordinates (x, y, w, h).
+            
+        Returns:
+            Optional[Dict[str, Any]]: Facial landmarks, or None if not supported/failed.
+        """
+        return None
     
     def preprocess_face(self, face_image: np.ndarray) -> np.ndarray:
         """
