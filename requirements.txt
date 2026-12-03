@@ -13,7 +13,7 @@ deepface==0.0.79
 onnxruntime==1.16.1
 tensorflow==2.13.0
 torch==2.0.1
-torchvision==0.15.2
+torchvision==0.29.2
 mtcnn==0.1.1
 retina-face==0.0.13
 requests==2.31.0
