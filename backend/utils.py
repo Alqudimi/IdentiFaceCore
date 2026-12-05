@@ -84,26 +84,25 @@ def image_to_base64(image: np.ndarray) -> str:
         raise ValueError(f"Failed to encode image to base64: {str(e)}")
 
 def calculate_cosine_similarity(vector1: List[float], vector2: List[float]) -> float:
-    """Calculate cosine similarity between two vectors."""
+    """Calculate cosine similarity between two vectors using NumPy for speed."""
     try:
-        v1 = np.array(vector1).reshape(1, -1)
-        v2 = np.array(vector2).reshape(1, -1)
-        
-        similarity = cosine_similarity(v1, v2)[0][0]
-        return float(similarity)
-    
+        v1 = np.array(vector1)
+        v2 = np.array(vector2)
+        dot_product = np.dot(v1, v2)
+        norm_v1 = np.linalg.norm(v1)
+        norm_v2 = np.linalg.norm(v2)
+        if norm_v1 == 0 or norm_v2 == 0:
+            return 0.0
+        return float(dot_product / (norm_v1 * norm_v2))
     except Exception as e:
         raise ValueError(f"Failed to calculate cosine similarity: {str(e)}")
 
 def calculate_euclidean_distance(vector1: List[float], vector2: List[float]) -> float:
-    """Calculate Euclidean distance between two vectors."""
+    """Calculate Euclidean distance between two vectors using NumPy for speed."""
     try:
-        v1 = np.array(vector1).reshape(1, -1)
-        v2 = np.array(vector2).reshape(1, -1)
-        
-        distance = euclidean_distances(v1, v2)[0][0]
-        return float(distance)
-    
+        v1 = np.array(vector1)
+        v2 = np.array(vector2)
+        return float(np.linalg.norm(v1 - v2))
     except Exception as e:
         raise ValueError(f"Failed to calculate Euclidean distance: {str(e)}")
 

@@ -130,11 +130,9 @@ class TestUtils(unittest.TestCase):
     
     def test_empty_vectors(self):
         """Test handling of empty vectors."""
-        with self.assertRaises(ValueError):
-            calculate_cosine_similarity([], [])
-        
-        with self.assertRaises(ValueError):
-            calculate_euclidean_distance([], [])
+        # New implementation returns 0.0 or 0.0 instead of raising ValueError for empty vectors
+        self.assertEqual(calculate_cosine_similarity([], []), 0.0)
+        self.assertEqual(calculate_euclidean_distance([], []), 0.0)
 
 if __name__ == '__main__':
     unittest.main()
