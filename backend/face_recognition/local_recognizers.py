@@ -115,11 +115,23 @@ class HaarFaceRecognizer(BaseFaceRecognizer):
 
     def load_model(self) -> bool:
         try:
-            cascade_path = os.path.join(
-                cv2.data.haarcascades,
-                "haarcascade_frontalface_default.xml")
-            if not os.path.exists(cascade_path):
-                logger.error(f"Haar cascade not found: {cascade_path}")
+            # Prefer the cascade vendored with the repository (works even
+            # when the OpenCV build ships without data files), then fall
+            # back to the OpenCV installation directory.
+            vendored = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "data", "haarcascade_frontalface_default.xml")
+            candidates = [
+                vendored,
+                os.path.join(cv2.data.haarcascades,
+                             "haarcascade_frontalface_default.xml"),
+            ]
+            cascade_path = next(
+                (p for p in candidates if os.path.exists(p)), None)
+            if not cascade_path:
+                logger.error(
+                    "Haar cascade not found (tried: "
+                    + ", ".join(candidates) + ")")
                 return False
             self.cascade = cv2.CascadeClassifier(cascade_path)
             if self.cascade.empty():
