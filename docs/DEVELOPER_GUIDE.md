@@ -10,10 +10,10 @@
 
 IdentiFaceCore مبني على بنية معيارية تتكون من عدة طبقات:
 
-1. **طبقة API**: Flask REST API
-2. **طبقة المنطق**: System Manager وإدارة المكونات
-3. **طبقة المعالجة**: Face Recognition وFace Processing
-4. **طبقة البيانات**: Milvus Vector Database
+1. **طبقة API**: Flask REST API (11 نقطة نهاية) + وسيط الأمان (مصادقة وحدود معدل)
+2. **طبقة المنطق**: System Manager وإدارة المكونات والتبديل الديناميكي
+3. **طبقة المعالجة**: Face Recognition (InsightFace / DeepFace / HaarFace) وFace Processing (MTCNN / RetinaFace)
+4. **طبقة البيانات**: Milvus Vector Database أو المخزن المحلي (SQLite + NumPy) — كلاهما خلف عقد موحد (BaseVectorStore)
 
 ### أنماط التصميم المستخدمة
 
@@ -161,7 +161,16 @@ class FacePreprocessor:
         pass
 ```
 
-### 3. Milvus Client
+### 3. طبقة التخزين (Milvus Client + المخزن المحلي)
+
+النظام منذ الإصدار 1.1.0 يدعم خلفيتي تخزين خلف عقد واحد (انظر `backend/vector_store.py`):
+
+- **MilvusClient** (`backend/milvus_client.py`): الإنتاج — فهرس HNSW، مقاييس COSINE، توافق كامل مع `get_embedding` و`list_embeddings` و`count`.
+- **LocalVectorStore** (`backend/local_vector_store.py`): SQLite (WAL) + مصفوفة NumPy في الذاكرة — بلا أي خدمة خارجية، مثالي للتطوير والاختبار وCI؛ يدعم `VECTOR_STORE_BACKEND=local/auto`.
+
+كلا الخلفيتين يرجعان نتائج البحث كقائمة `(id, score, metadata)` مرتبة تنازليًا مع تطبيق العتبة داخل المخزن، لذا لا يفرّق بقية النظام بينهما إطلاقًا.
+
+#### Milvus Client (تفاصيل)
 
 #### MilvusClient
 عميل قاعدة بيانات المتجهات:
@@ -263,6 +272,22 @@ class SystemManager:
         # إرجاع النتائج
         pass
 ```
+
+## الأمان (جديد في 1.1.0)
+
+- **المصادقة** (`backend/security.py → APIKeyAuth`): مفتاح API من متغير البيئة `API_KEY`، يُرسل عبر `X-API-Key` أو `Authorization: Bearer`؛ يُخزَّن كتجزئة SHA-256 فقط وتتم المقارنة بزمن ثابت (`hmac.compare_digest`). `/health` عام دائمًا.
+- **حدود المعدل** (`RateLimiter`): نافذة منزلقة لكل عميل (افتراضي 100 طلب/60 ث)، `/health` بنافذة أوسع؛ التجاوز يعيد `429` مع `Retry-After`.
+- **قاعدة الأخطاء**: `ValueError` → 400 برسالة آمنة للعميل؛ ما عداه → 500 عام، والتفاصيل في السجل فقط. ممنوع تمرير نص الاستثناء للعميل.
+
+## الاختبارات (98 اختبارًا)
+
+```bash
+# الحزمة كاملة — تعمل بلا إنترنت
+FACE_RECOGNITION_LIBRARY=HaarFace VECTOR_STORE_BACKEND=local \
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+الوحدات الجديدة: `test_security.py` (المصادقة والحدود)، `test_local_vector_store.py` (CRUD والبحث والترقيم)، `test_local_recognizers.py` (المحرك المحلي)، `test_api_integration.py` (كل نقاط النهاية عبر Flask test client مع مصادقة فعلية).
 
 ## إدارة التكوين
 

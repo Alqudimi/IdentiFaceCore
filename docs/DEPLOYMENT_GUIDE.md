@@ -37,31 +37,29 @@ curl http://localhost:5000/health
 
 ```env
 # إعدادات النظام
-ENVIRONMENT=production
-FLASK_DEBUG=false
+FLASK_DEBUG=False
 LOG_LEVEL=INFO
 
-# إعدادات الأمان
-SECRET_KEY=your-super-secret-key-here
-API_KEY_REQUIRED=true
-RATE_LIMITING_ENABLED=true
+# إعدادات الأمان (المتغيرات الفعلية التي يقرأها النظام)
+# مفتاح API: عند ضبطه تتطلب كل نقاط النهاية عدا /health هذا المفتاح
+# توليد مفتاح قوي: python -c "import secrets; print(secrets.token_urlsafe(32))"
+API_KEY=<generated-strong-key>
+RATE_LIMIT_REQUESTS=300
+RATE_LIMIT_WINDOW=60
+MAX_IMAGE_PAYLOAD_BYTES=10485760
 
-# إعدادات قاعدة البيانات
+# إعدادات التخزين
+VECTOR_STORE_BACKEND=milvus
 MILVUS_HOST=milvus
 MILVUS_PORT=19530
-MILVUS_USERNAME=admin
-MILVUS_PASSWORD=secure-password
-
-# إعدادات الأداء
-WORKERS=4
-TIMEOUT=60
-MAX_CONTENT_LENGTH=16777216  # 16MB
+MILVUS_COLLECTION_NAME=face_embeddings
 
 # إعدادات التعرف
 FACE_RECOGNITION_LIBRARY=InsightFace
 FACE_DETECTOR=MTCNN
+EMBEDDING_DIMENSION=512
 SIMILARITY_METRIC=cosine
-RECOGNITION_THRESHOLD=0.6
+RECOGNITION_THRESHOLD=0.70
 ```
 
 ### 2. النشر على Kubernetes
@@ -309,52 +307,33 @@ http {
 
 ### 2. المصادقة والتخويل
 
-#### إعداد API Keys
+#### إعداد API Keys (مدمج في النظام)
 
-```python
-# backend/auth.py
-from functools import wraps
-from flask import request, jsonify
-import os
+المصادقة مدمجة عبر `backend/security.py` — لا حاجة لأي كود إضافي. اضبط متغير البيئة وأعد التشغيل:
 
-def require_api_key(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        api_key = request.headers.get('X-API-Key')
-        valid_api_keys = os.getenv('VALID_API_KEYS', '').split(',')
-        
-        if not api_key or api_key not in valid_api_keys:
-            return jsonify({'error': 'Invalid API key'}), 401
-            
-        return f(*args, **kwargs)
-    return decorated_function
-
-# استخدام في التطبيق
-@app.route('/face/register', methods=['POST'])
-@require_api_key
-def register_face():
-    # منطق التسجيل
-    pass
+```env
+# .env — عند ضبطه، تتطلب كل نقاط النهاية عدا /health المفتاح
+# X-API-Key: <key>  أو  Authorization: Bearer <key>
+API_KEY=<python -c "import secrets; print(secrets.token_urlsafe(32))">
 ```
 
-#### إعداد Rate Limiting
+خيارات إضافية (كلها من `.env`، والقيم الافتراضية معقولة):
+- `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW` — نافذة منزلقة لكل عميل (افتراضي 100 طلب/60 ثانية)
+- `MAX_IMAGE_PAYLOAD_BYTES` — حد حجم الحمولة (افتراضي 10MB)
 
-```python
-# backend/rate_limiting.py
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
+ملاحظات أمان التنفيذ:
+- المفتاح يُخزَّن كتجزئة SHA-256 فقط؛ المقارنة زمنية ثابتة عبر `hmac.compare_digest`
+- `/health` يبقى عامًا لفحوص Docker/Kubernetes دون انقطاع
+- التجاوز يُرجع `401`، وتخطي حد المعدل يُرجع `429` مع ترويسة `Retry-After`
+- لا يُسلّم أي تتبع استثناء للعميل — التفاصيل في سجل الخادم فقط
 
-limiter = Limiter(
-    app,
-    key_func=get_remote_address,
-    default_limits=["100 per hour"]
-)
+#### Rate Limiting (مدمج أيضًا)
 
-@app.route('/face/register', methods=['POST'])
-@limiter.limit("10 per minute")
-def register_face():
-    # منطق التسجيل
-    pass
+`RateLimiter` في `backend/security.py` ينفذ نافذة منزلقة لكل عنوان عميل (يراعي `X-Forwarded-For` خلف البروكسي). حدّث القيم من البيئة:
+
+```env
+RATE_LIMIT_REQUESTS=300
+RATE_LIMIT_WINDOW=60
 ```
 
 ### 3. أمان قاعدة البيانات

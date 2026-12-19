@@ -15,28 +15,38 @@ import logging
 from sklearn.metrics.pairwise import cosine_similarity, euclidean_distances
 
 def setup_logging(log_level: str = "INFO", log_file: str = None) -> logging.Logger:
-    """Setup logging configuration."""
+    """Setup logging configuration.
+
+    Idempotent: re-invocation replaces handlers instead of duplicating them
+    (fixes double log lines when called from both run.py and app.py).
+    """
     logger = logging.getLogger("IdentiFaceCore")
-    logger.setLevel(getattr(logging, log_level.upper()))
-    
+    logger.setLevel(getattr(logging, log_level.upper(), logging.INFO))
+
+    # Remove any previously installed handlers (prevents duplicates)
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+
     # Create formatter
     formatter = logging.Formatter(
         '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     )
-    
+
     # Console handler
     console_handler = logging.StreamHandler()
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
-    
+
     # File handler if specified
     if log_file:
         import os
-        os.makedirs(os.path.dirname(log_file), exist_ok=True)
+        log_dir = os.path.dirname(log_file)
+        if log_dir:
+            os.makedirs(log_dir, exist_ok=True)
         file_handler = logging.FileHandler(log_file)
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
-    
+
     return logger
 
 def base64_to_image(base64_string: str) -> np.ndarray:

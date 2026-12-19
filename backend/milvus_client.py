@@ -331,25 +331,111 @@ class MilvusClient:
     def get_collection_stats(self) -> Dict[str, Any]:
         """
         Get collection statistics.
-        
+
         Returns:
             Dict[str, Any]: Collection statistics.
         """
         try:
             if self.collection is None:
                 return {}
-            
+
             stats = self.collection.num_entities
-            
+
             return {
                 "total_embeddings": stats,
                 "collection_name": self.collection_name,
-                "embedding_dimension": self.embedding_dimension
+                "embedding_dimension": self.embedding_dimension,
+                "backend": "milvus"
             }
-            
+
         except Exception as e:
             logger.error(f"Failed to get collection stats: {str(e)}")
             return {}
+
+    def get_embedding(self, embedding_id: str) -> Optional[Tuple[List[float], Dict[str, Any]]]:
+        """
+        Fetch one embedding with its metadata by ID.
+
+        Args:
+            embedding_id: Unique identifier of the embedding.
+
+        Returns:
+            Optional[Tuple[List[float], Dict[str, Any]]]: (vector, metadata)
+            or None when the id does not exist.
+        """
+        try:
+            if self.collection is None:
+                raise RuntimeError("Collection not initialized")
+
+            results = self.collection.query(
+                expr=f'id == "{embedding_id}"',
+                output_fields=["embedding", "metadata"],
+            )
+
+            if not results:
+                return None
+
+            row = results[0]
+            try:
+                metadata = json.loads(row.get("metadata", "{}"))
+            except json.JSONDecodeError:
+                metadata = {}
+            return list(row.get("embedding", [])), metadata
+
+        except Exception as e:
+            logger.error(f"Failed to get embedding {embedding_id}: {str(e)}")
+            return None
+
+    def list_embeddings(self, limit: int = 100, offset: int = 0) -> List[Dict[str, Any]]:
+        """
+        List stored embeddings (id + metadata) ordered by id.
+
+        Args:
+            limit: Maximum number of rows to return.
+            offset: Number of rows to skip.
+
+        Returns:
+            List[Dict[str, Any]]: Embedding records for administration UIs.
+        """
+        try:
+            if self.collection is None:
+                raise RuntimeError("Collection not initialized")
+
+            results = self.collection.query(
+                expr='id != ""',
+                output_fields=["metadata"],
+                limit=limit,
+                offset=offset,
+            )
+
+            items = []
+            for row in results:
+                try:
+                    metadata = json.loads(row.get("metadata", "{}"))
+                except json.JSONDecodeError:
+                    metadata = {}
+                items.append({
+                    "embedding_id": row.get("id", ""),
+                    "metadata": metadata,
+                })
+            return items
+
+        except Exception as e:
+            logger.error(f"Failed to list embeddings: {str(e)}")
+            return []
+
+    def count(self) -> int:
+        """
+        Count stored embeddings.
+
+        Returns:
+            int: Total number of embeddings in the collection.
+        """
+        try:
+            return int(self.get_collection_stats().get("total_embeddings", 0))
+        except Exception as e:
+            logger.error(f"Failed to count embeddings: {str(e)}")
+            return 0
     
     def disconnect(self):
         """Disconnect from Milvus server."""

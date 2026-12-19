@@ -47,31 +47,30 @@ def run_benchmark(test_data_path: str = None):
     """Run system benchmarks."""
     try:
         from backend.evaluation_metrics import BenchmarkSuite
-        
+
         # Initialize system
         system_manager = SystemManager()
         if not system_manager.initialize():
             logger.error("Failed to initialize system for benchmarking")
             sys.exit(1)
-        
+
         # Create benchmark suite
         benchmark = BenchmarkSuite(system_manager)
-        
-        # Run benchmarks (would need test data)
+
         if test_data_path and os.path.exists(test_data_path):
             logger.info(f"Running benchmarks with test data from {test_data_path}")
-            # Load test data and run benchmarks
-            # This would be implemented based on test data format
+            benchmark.run_with_dataset(test_data_path)
         else:
             logger.warning("No test data provided. Running basic system checks...")
-            
+            benchmark.run_basic_checks()
+
         # Generate report
         report = benchmark.generate_benchmark_report("benchmark_report.json")
         logger.info("Benchmark completed. Report saved to benchmark_report.json")
-        
+
         # Cleanup
         system_manager.shutdown()
-        
+
     except Exception as e:
         logger.error(f"Benchmark failed: {str(e)}")
         sys.exit(1)
@@ -80,37 +79,57 @@ def run_threshold_tuning(test_pairs_path: str):
     """Run threshold tuning analysis."""
     try:
         from backend.threshold_tuning import ThresholdTuner
-        
+        import json
+
         if not os.path.exists(test_pairs_path):
             logger.error(f"Test pairs file not found: {test_pairs_path}")
             sys.exit(1)
-        
+
         # Initialize system
         system_manager = SystemManager()
         if not system_manager.initialize():
             logger.error("Failed to initialize system for threshold tuning")
             sys.exit(1)
-        
+
         # Create threshold tuner
         tuner = ThresholdTuner(similarity_metric=Config.SIMILARITY_METRIC)
-        
-        # Load test pairs and run analysis
-        # This would be implemented based on test data format
-        logger.info(f"Running threshold tuning with data from {test_pairs_path}")
-        
+
+        # Load genuine/impostor pairs from a JSON file with the shape:
+        # {"genuine": [[emb1, emb2], ...], "impostor": [[emb1, emb2], ...]}
+        with open(test_pairs_path, "r", encoding="utf-8") as fh:
+            pairs = json.load(fh)
+
+        genuine = pairs.get("genuine", [])
+        impostor = pairs.get("impostor", [])
+
+        if not genuine or not impostor:
+            logger.error(
+                "Test pairs file must contain non-empty 'genuine' and "
+                "'impostor' lists")
+            sys.exit(1)
+
+        for e1, e2 in genuine:
+            tuner.add_genuine_pair(e1, e2)
+        for e1, e2 in impostor:
+            tuner.add_impostor_pair(e1, e2)
+
+        logger.info(
+            f"Loaded {len(genuine)} genuine and {len(impostor)} "
+            f"impostor pairs from {test_pairs_path}")
+
         # Find optimal threshold
         optimal_threshold, metrics = tuner.find_optimal_threshold("eer")
         logger.info(f"Optimal threshold (EER): {optimal_threshold:.4f}")
         logger.info(f"EER: {metrics['eer']:.4f}")
         logger.info(f"Accuracy: {metrics['accuracy']:.4f}")
-        
+
         # Generate analysis report
         report = tuner.generate_threshold_analysis_report("threshold_analysis.json")
         logger.info("Threshold analysis completed. Report saved to threshold_analysis.json")
-        
+
         # Cleanup
         system_manager.shutdown()
-        
+
     except Exception as e:
         logger.error(f"Threshold tuning failed: {str(e)}")
         sys.exit(1)

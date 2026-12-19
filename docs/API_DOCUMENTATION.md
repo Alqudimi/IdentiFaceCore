@@ -8,7 +8,7 @@
 
 ### عنوان الخادم الأساسي
 ```
-https://api.identifacecore.com
+http://localhost:5000
 ```
 
 ### تنسيق الاستجابة
@@ -51,7 +51,7 @@ X-API-Key: your-api-key-here
 
 **مثال على الطلب**:
 ```bash
-curl -X GET "https://api.identifacecore.com/health"
+curl -X GET "http://localhost:5000/health"
 ```
 
 **مثال على الاستجابة**:
@@ -92,7 +92,7 @@ X-API-Key: your-api-key-here
 
 **مثال على الطلب**:
 ```bash
-curl -X POST "https://api.identifacecore.com/face/register" \
+curl -X POST "http://localhost:5000/face/register" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: your-api-key-here" \
   -d '{
@@ -163,7 +163,7 @@ X-API-Key: your-api-key-here
 
 **مثال على الطلب**:
 ```bash
-curl -X POST "https://api.identifacecore.com/face/recognize" \
+curl -X POST "http://localhost:5000/face/recognize" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: your-api-key-here" \
   -d '{
@@ -231,7 +231,7 @@ curl -X POST "https://api.identifacecore.com/face/recognize" \
 
 **مثال على الطلب**:
 ```bash
-curl -X DELETE "https://api.identifacecore.com/face/delete/uuid-1234-5678-9abc-def0" \
+curl -X DELETE "http://localhost:5000/face/delete/uuid-1234-5678-9abc-def0" \
   -H "X-API-Key: your-api-key-here"
 ```
 
@@ -264,7 +264,7 @@ curl -X DELETE "https://api.identifacecore.com/face/delete/uuid-1234-5678-9abc-d
 
 **مثال على الطلب**:
 ```bash
-curl -X GET "https://api.identifacecore.com/system/stats" \
+curl -X GET "http://localhost:5000/system/stats" \
   -H "X-API-Key: your-api-key-here"
 ```
 
@@ -298,112 +298,71 @@ curl -X GET "https://api.identifacecore.com/system/stats" \
 }
 ```
 
-### 6. تحديث إعدادات النظام
+### 6. عرض إعدادات النظام
 
-#### `PUT /system/config`
+#### `GET /system/config`
 
-تحديث إعدادات النظام (يتطلب صلاحيات إدارية).
-
-**رؤوس الطلب**:
-```http
-Content-Type: application/json
-X-API-Key: admin-api-key-here
-```
-
-**معاملات الطلب**:
-| المعامل | النوع | مطلوب | الوصف |
-|---------|------|--------|-------|
-| `face_recognition_library` | string | لا | مكتبة التعرف ("InsightFace" أو "DeepFace") |
-| `face_detector` | string | لا | كاشف الوجوه ("MTCNN" أو "RetinaFace") |
-| `recognition_threshold` | float | لا | عتبة التعرف (0.0 - 1.0) |
-| `similarity_metric` | string | لا | مقياس التشابه ("cosine" أو "euclidean") |
+عرض إعدادات النظام الفعلية (الأسرار مخفية دائمًا — يظهر حقل `api_key_configured` فقط دون المفتاح نفسه).
 
 **مثال على الطلب**:
 ```bash
-curl -X PUT "https://api.identifacecore.com/system/config" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: admin-api-key-here" \
-  -d '{
-    "face_recognition_library": "DeepFace",
-    "recognition_threshold": 0.7
-  }'
+curl -X GET "http://localhost:5000/system/config" -H "X-API-Key: your-api-key-here"
 ```
 
-**مثال على الاستجابة**:
+**الاستجابة**:
 ```json
 {
   "success": true,
-  "message": "تم تحديث إعدادات النظام بنجاح",
-  "updated_config": {
-    "face_recognition_library": "DeepFace",
-    "recognition_threshold": 0.7
-  },
-  "restart_required": false,
-  "timestamp": "2024-12-12T10:30:00Z"
+  "config": {
+    "version": "1.1.0",
+    "face_recognition_library": "Auto",
+    "vector_store_backend": "auto",
+    "recognition_threshold": 0.6,
+    "api_key_configured": true
+  }
 }
 ```
 
-### 7. البحث المتقدم
+ملاحظة: تحديث الإعدادات يتم عبر متغيرات البيئة/ملف `.env` ثم إعادة التشغيل — لا توجد نقطة نهاية للكتابة (عمدًا، لأسباب أمنية).
 
-#### `POST /face/search`
+### 7. سرد الوجوه المسجلة
 
-بحث متقدم في قاعدة البيانات مع فلاتر.
+#### `GET /face/list`
 
-**معاملات الطلب**:
-| المعامل | النوع | مطلوب | الوصف |
-|---------|------|--------|-------|
-| `image_data` | string | نعم | بيانات الصورة مُرمزة بـ base64 |
-| `filters` | object | لا | فلاتر البحث |
-| `top_k` | integer | لا | عدد النتائج المطلوبة |
-
-**مثال على الطلب**:
-```bash
-curl -X POST "https://api.identifacecore.com/face/search" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: your-api-key-here" \
-  -d '{
-    "image_data": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ...",
-    "filters": {
-      "department": "تقنية المعلومات",
-      "access_level": ["admin", "manager"],
-      "registration_date": {
-        "from": "2024-01-01",
-        "to": "2024-12-31"
-      }
-    },
-    "top_k": 5
-  }'
-```
-
-### 8. تصدير البيانات
-
-#### `GET /data/export`
-
-تصدير بيانات الوجوه المسجلة (يتطلب صلاحيات إدارية).
+سرد مُصفّح للوجوه مع بياناتها الوصفية (للوحات الإدارة).
 
 **معاملات الاستعلام**:
 | المعامل | النوع | مطلوب | الوصف |
 |---------|------|--------|-------|
-| `format` | string | لا | تنسيق التصدير ("json" أو "csv") |
-| `include_embeddings` | boolean | لا | تضمين المتجهات في التصدير |
+| `limit` | integer | لا | عدد النتائج (1-200، افتراضي 50) |
+| `offset` | integer | لا | إزاحة للصفحات |
 
-**مثال على الطلب**:
+**مثال**:
 ```bash
-curl -X GET "https://api.identifacecore.com/data/export?format=json&include_embeddings=false" \
-  -H "X-API-Key: admin-api-key-here"
+curl -X GET "http://localhost:5000/face/list?limit=10&offset=0" -H "X-API-Key: your-api-key-here"
 ```
 
-### 9. استيراد البيانات
+### 8. عدد الوجوه
 
-#### `POST /data/import`
+#### `GET /face/count`
 
-استيراد بيانات الوجوه (يتطلب صلاحيات إدارية).
+```bash
+curl -X GET "http://localhost:5000/face/count" -H "X-API-Key: your-api-key-here"
+```
 
-**معاملات الطلب**:
-| المعامل | النوع | مطلوب | الوصف |
-|---------|------|--------|-------|
-| `data` | array | نعم | مصفوفة بيانات الوجوه |
-| `overwrite_existing` | boolean | لا | استبدال البيانات الموجودة |
+**الاستجابة**: `{"success": true, "count": 1250}`
+
+### 9. المقاييس (Prometheus)
+
+#### `GET /metrics`
+
+مقاييس نصية بأسلوب Prometheus للمراقبة:
+```
+identifacecore_registered_faces 1250
+identifacecore_system_initialized 1
+```
+
+**عمليات تصدير/استيراد البيانات:** غير متاحة عبر API (عمدًا). استخدم نسخ ملف قاعدة البيانات (`LOCAL_DB_PATH`) أو أدوات Milvus للنسخ الاحتياطي.
 
 ## أمثلة متقدمة
 
@@ -415,7 +374,7 @@ import base64
 
 def register_multiple_faces(api_key, faces_data):
     """تسجيل عدة وجوه دفعة واحدة"""
-    url = "https://api.identifacecore.com/face/register"
+    url = "http://localhost:5000/face/register"
     headers = {
         "Content-Type": "application/json",
         "X-API-Key": api_key
@@ -451,7 +410,7 @@ import time
 
 def recognize_with_retry(api_key, image_data, max_retries=3):
     """التعرف على الوجوه مع إعادة المحاولة"""
-    url = "https://api.identifacecore.com/face/recognize"
+    url = "http://localhost:5000/face/recognize"
     headers = {
         "Content-Type": "application/json",
         "X-API-Key": api_key
@@ -491,7 +450,7 @@ import time
 
 def monitor_system_performance(api_key, interval=60):
     """مراقبة أداء النظام"""
-    url = "https://api.identifacecore.com/system/stats"
+    url = "http://localhost:5000/system/stats"
     headers = {"X-API-Key": api_key}
     
     while True:

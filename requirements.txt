@@ -1,20 +1,29 @@
-flask==2.3.3
-flask-cors==4.0.0
-numpy==1.24.3
-opencv-python==4.8.1.78
-Pillow==10.0.1
-scikit-learn==1.3.0
-gunicorn==21.2.0
-python-dotenv==1.0.0
-pydantic==2.4.2
-pymilvus==2.3.1
-insightface==0.7.3
-deepface==0.0.79
-onnxruntime==1.16.1
-tensorflow==2.13.0
-torch==2.0.1
-torchvision==0.15.2
-mtcnn==0.1.1
-retina-face==0.0.13
-requests==2.31.0
+# Core API framework
+flask>=2.3.0,<4.0
+flask-cors>=4.0.0,<7.0
+gunicorn>=21.2.0
+python-dotenv>=1.0.0
+pydantic>=2.4.0,<3.0
+requests>=2.31.0
 
+# Numerical / imaging stack (always required)
+numpy>=1.24.0
+opencv-python>=4.8.0
+Pillow>=10.0.0
+scikit-learn>=1.3.0
+
+# Vector database client (Milvus backend)
+pymilvus>=2.3.1
+
+# Optional heavy recognition libraries (installed for maximum accuracy;
+# the system gracefully falls back to the built-in HaarFace backend
+# when these are missing — see docs/GUIDE.md).
+insightface>=0.7.3; python_version < "3.13"
+onnxruntime>=1.16.1
+mtcnn>=0.1.1
+retina-face>=0.0.13
+deepface>=0.0.79; python_version < "3.13"
+tensorflow>=2.13.0; python_version < "3.13"
+
+# Benchmark / analysis extras
+matplotlib>=3.7.0

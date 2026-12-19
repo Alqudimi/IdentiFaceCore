@@ -24,7 +24,7 @@ class TestConfig(unittest.TestCase):
     
     def test_face_recognition_library_options(self):
         """Test face recognition library options."""
-        valid_libraries = ["InsightFace", "DeepFace"]
+        valid_libraries = ["InsightFace", "DeepFace", "Auto", "HaarFace"]
         self.assertIn(Config.FACE_RECOGNITION_LIBRARY, valid_libraries)
     
     def test_similarity_metric_options(self):

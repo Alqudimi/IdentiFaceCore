@@ -46,7 +46,7 @@ class TestModels(unittest.TestCase):
         embedding = FaceEmbedding(vector=[1.0, 2.0, 3.0])
         
         # Should be serializable to JSON
-        json_data = embedding.json()
+        json_data = embedding.model_dump_json()
         self.assertIsInstance(json_data, str)
         
         # Should be deserializable
@@ -161,7 +161,7 @@ class TestModels(unittest.TestCase):
     def test_model_dict_conversion(self):
         """Test model to dictionary conversion."""
         embedding = FaceEmbedding(vector=[1.0, 2.0, 3.0])
-        embedding_dict = embedding.dict()
+        embedding_dict = embedding.model_dump()
         
         self.assertIsInstance(embedding_dict, dict)
         self.assertIn("id", embedding_dict)

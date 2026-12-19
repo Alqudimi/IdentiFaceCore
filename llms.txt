@@ -1,0 +1,45 @@
+# IdentiFaceCore
+
+> IdentiFaceCore is a production-oriented REST face-recognition engine with pluggable AI engines (InsightFace, DeepFace, offline built-in HaarFace) and pluggable vector storage (Milvus or a zero-setup SQLite+NumPy local backend), featuring API-key authentication, per-client rate limiting, benchmarking, EER/ROC threshold tuning, and a 98-test offline suite. MIT licensed, Python 3.10-3.12.
+
+Maintainer: Abdulaziz Mohammed Alqudimi <abodx1234freey@gmail.com> · Alqudimi Technology
+Repo: https://github.com/Alqudimi/IdentiFaceCore
+Version: 1.1.0 · License: MIT
+
+## Quick start
+```
+git clone https://github.com/Alqudimi/IdentiFaceCore.git && cd IdentiFaceCore
+pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn
+python run.py server        # offline HaarFace engine + local SQLite store by default (Auto)
+curl localhost:5000/health  # {"status":"healthy",...}
+```
+Register: POST /face/register {"image_data": "<base64 jpg>", "metadata": {...}} → {embedding_id}
+Recognize: POST /face/recognize {"image_data": "<base64 jpg>", "top_k": 5} → {matches:[{embedding_id, similarity_score, metadata}]}
+
+## API (11 endpoints)
+- GET /health — public liveness + store stats
+- POST /face/register — one face per image; returns embedding_id
+- POST /face/recognize — matches sorted best-first, threshold-filtered
+- GET /face/count · GET /face/list?limit&offset · GET /face/{id} · DELETE /face/delete/{id}
+- GET /system/stats · GET /system/config (secrets redacted) · GET /metrics (Prometheus text)
+- Auth when API_KEY set: "X-API-Key: <key>" or "Authorization: Bearer <key>"; 401 otherwise; 429 + Retry-After over rate limit
+
+## Configuration (env / .env; defaults)
+FACE_RECOGNITION_LIBRARY=Auto (InsightFace→DeepFace→HaarFace fallback) · VECTOR_STORE_BACKEND=auto (milvus→local fallback) · EMBEDDING_DIMENSION=512 · SIMILARITY_METRIC=cosine · RECOGNITION_THRESHOLD=0.6 · FACE_DETECTOR=MTCNN · MIN_FACE_SIZE=40 · API_KEY= (empty=auth off) · RATE_LIMIT_REQUESTS=100 / RATE_LIMIT_WINDOW=60 · MAX_IMAGE_PAYLOAD_BYTES=10MiB · FLASK_HOST=0.0.0.0 · FLASK_PORT=5000 · MILVUS_HOST=localhost:19530 · LOCAL_DB_PATH=data/identifacecore.db · LOG_LEVEL=INFO
+
+## CLI
+run.py server | benchmark [dataset.json] | threshold pairs.json | interactive
+
+## Layout
+run.py (CLI) · backend/ (app.py Flask API, config.py, models.py pydantic, security.py auth+rate-limit, system_manager.py orchestration, milvus_client.py, local_vector_store.py, vector_store.py contract, evaluation_metrics.py, threshold_tuning.py, utils.py, face_processing/ detectors, face_recognition/ engines incl. local_recognizers.py) · tests/ (98 tests) · docs/ (user guide, API reference, configuration, architecture, developer guide, deployment, benchmarking, security, troubleshooting, FAQ, AI guide) · AGENTS.md · .github/workflows/ci.yml
+
+## Tests
+FACE_RECOGNITION_LIBRARY=HaarFace VECTOR_STORE_BACKEND=local python -m unittest discover -s tests -p "test_*.py"  → OK (98)
+
+## Key docs
+docs/QUICKSTART.md · docs/API_REFERENCE.md · docs/CONFIGURATION.md · docs/ARCHITECTURE.md · docs/DEVELOPER_GUIDE.md · docs/DEPLOYMENT_GUIDE.md · docs/BENCHMARKING.md · docs/SECURITY_GUIDE.md · docs/USER_GUIDE.md · docs/TROUBLESHOOTING.md · docs/FAQ.md · docs/AI_GUIDE.md · AGENTS.md
+
+## Extension contracts
+Engine: subclass BaseFaceRecognizer (load_model/detect_faces/align_face/get_embedding/process_image); register in system_manager._make_recognizer + app._select_recognizer.
+Storage: implement backend/vector_store.py contract (insert/search/delete/get/list/count/stats); add branch in app._init_vector_store + system_manager.
+Errors: ValueError→400 client-safe; other exceptions→generic 500, traceback to logs only.

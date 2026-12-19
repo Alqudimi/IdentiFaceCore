@@ -54,10 +54,16 @@ Concretely, it provides:
 
 ## 5. Installation Walkthrough
 
-**Step 1.**
+**Step 1.** (offline core — enough to run everything)
 
 ```bash
-pip install -r requirements.txt
+pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn pymilvus
+```
+
+**Step 2.** (optional high-accuracy engines)
+
+```bash
+pip install -r requirements.txt   # adds insightface/tensorflow + markers
 ```
 
 <details>
@@ -72,19 +78,27 @@ pip install -r requirements.txt
 ## 6. First Run
 
 ```bash
-python main.py
+python run.py server
 ```
 
-A successful first run means: dependencies resolved, entry points work, and the core workflow executes without errors. If you hit a failure here, jump straight to [Troubleshooting](#9-troubleshooting).
+A successful first run prints `IdentiFaceCore system initialized successfully` and serves `http://localhost:5000`. Verify with:
+
+```bash
+curl http://localhost:5000/health
+# {"status":"healthy","backend":"local","recognizer":"HaarFace",...}
+```
+
+The `Auto` mode picks the best available engine — on a fresh offline machine that is the built-in HaarFace engine with the local SQLite store, so a clean clone boots with nothing else installed. If you hit a failure here, jump straight to [Troubleshooting](#9-troubleshooting) or [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## 7. Everyday Usage
 
 The main workflow after setup:
 
-1. **Configure** — adjust settings/files to your environment (see [Configuration](#8-configuration)).
-2. **Run** — use the commands from [First Run](#6-first-run) as your daily entry points.
-3. **Verify** — check outputs/logs to confirm expected behavior.
-4. **Update** — `git pull` to receive fixes; re-run install steps when dependencies change.
+1. **Configure** — copy `.env.example` → `.env` and adjust (see [CONFIGURATION.md](CONFIGURATION.md) for every variable).
+2. **Run** — `python run.py server` is the daily entry point (`benchmark`, `threshold`, `interactive` for the other modes).
+3. **Verify** — `curl localhost:5000/health`; register and recognize your first face via the copy-paste commands in [QUICKSTART.md](QUICKSTART.md).
+4. **Secure** — set `API_KEY` once the server is reachable by others; auth and rate limiting activate after restart.
+5. **Update** — `git pull` to receive fixes; re-run install steps when dependencies change.
 
 ## 8. Configuration
 

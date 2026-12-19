@@ -57,7 +57,7 @@ export HTTPS_PROXY=http://user:pass@proxy:port
 ## Verification
 
 ```bash
-python main.py
+python run.py server
 ```
 
 If this completes, your environment is correct.

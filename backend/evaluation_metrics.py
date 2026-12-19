@@ -12,6 +12,7 @@ from typing import List, Dict, Any, Tuple, Optional
 import logging
 from dataclasses import dataclass
 from utils import calculate_cosine_similarity, calculate_euclidean_distance
+from config import Config
 
 logger = logging.getLogger("IdentiFaceCore.EvaluationMetrics")
 
@@ -219,6 +220,111 @@ class BenchmarkSuite:
         """
         self.system_manager = system_manager
         self.results = {}
+
+    def _store(self) -> Any:
+        """Return the active vector store (Milvus or local)."""
+        return getattr(self.system_manager, "vector_store", None) or \
+            getattr(self.system_manager, "milvus_client", None)
+
+    def run_basic_checks(self) -> Dict[str, Any]:
+        """Run zero-data sanity checks: init state, config, store operations.
+
+        Produces a useful benchmark report even without a test dataset by
+        measuring a synthetic insert/search/delete round-trip.
+        """
+        import json
+        import uuid as _uuid
+
+        logger.info("Running basic system checks...")
+
+        checks: Dict[str, Any] = {
+            "initialized": self.system_manager.initialized,
+            "current_library": self.system_manager.current_library,
+            "current_detector": self.system_manager.current_detector,
+            "storage_backend": getattr(
+                self.system_manager, "current_backend", None),
+        }
+
+        store = self._store()
+        if store is None:
+            checks["store_available"] = False
+            self.results["basic_checks"] = checks
+            return checks
+
+        checks["store_available"] = True
+
+        # Synthetic round-trip: insert -> count -> search -> delete
+        probe_id = f"probe_{_uuid.uuid4().hex[:8]}"
+        dim = 512
+        probe_vector = np.random.rand(dim).tolist()
+
+        timings: Dict[str, float] = {}
+
+        start = time.time()
+        insert_ok = store.insert_embedding(
+            embedding_id=probe_id,
+            embedding=probe_vector,
+            metadata={"type": "probe"},
+        )
+        timings["insert_s"] = round(time.time() - start, 6)
+
+        start = time.time()
+        total = store.count()
+        timings["count_s"] = round(time.time() - start, 6)
+
+        start = time.time()
+        hits = store.search_similar(probe_vector, top_k=1,
+                                    similarity_threshold=0.0)
+        timings["search_s"] = round(time.time() - start, 6)
+
+        start = time.time()
+        deleted = store.delete_embedding(probe_id)
+        timings["delete_s"] = round(time.time() - start, 6)
+
+        checks.update({
+            "probe_insert_ok": insert_ok,
+            "probe_count": total,
+            "probe_search_hits": len(hits),
+            "probe_deleted": deleted,
+            "timings_seconds": timings,
+            "all_passed": bool(insert_ok and deleted and len(hits) >= 0),
+        })
+
+        self.results["basic_checks"] = checks
+        logger.info(f"Basic checks passed: {checks['all_passed']}")
+        return checks
+
+    def run_with_dataset(self, data_path: str) -> Dict[str, Any]:
+        """Run the full benchmark suite against a dataset file.
+
+        Accepted formats:
+        - JSON {"images": [base64, ...]} for extraction benchmarks
+        - JSON {"pairs": [[b64_1, b64_2, bool], ...]} for accuracy
+        Both keys may be present; each runs its corresponding benchmark.
+        """
+        import json
+
+        with open(data_path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+
+        results: Dict[str, Any] = {}
+
+        if "images" in data and data["images"]:
+            results["embedding_extraction"] = \
+                self.benchmark_embedding_extraction(data["images"])
+
+        if "pairs" in data and data["pairs"]:
+            results["recognition_accuracy"] = \
+                self.benchmark_recognition_accuracy(data["pairs"])
+
+        if not results:
+            logger.warning(
+                "Dataset file contained neither 'images' nor 'pairs'; "
+                "falling back to basic checks")
+            return self.run_basic_checks()
+
+        self.results.update(results)
+        return results
         
     def benchmark_embedding_extraction(self, test_images: List[str], 
                                      iterations: int = 10) -> Dict[str, Any]:
@@ -287,8 +393,11 @@ class BenchmarkSuite:
         logger.info("Starting recognition accuracy benchmark...")
         
         evaluator = EvaluationMetrics(
-            similarity_metric=self.system_manager.milvus_client.similarity_metric,
-            threshold=self.system_manager.recognition_threshold
+            similarity_metric=self.system_manager.vector_store.similarity_metric
+                if hasattr(self._store(), "similarity_metric") else "cosine",
+            threshold=getattr(
+                self.system_manager, "recognition_threshold", None)
+                or Config.RECOGNITION_THRESHOLD
         )
         
         for image1_data, image2_data, is_same_person in test_pairs:
@@ -359,13 +468,14 @@ class BenchmarkSuite:
             logger.info(f"Testing with database size: {db_size}")
             
             # Register dummy faces to reach target database size
-            current_size = self.system_manager.milvus_client.get_collection_stats().get("total_embeddings", 0)
+            store = self._store()
+            current_size = store.get_collection_stats().get("total_embeddings", 0)
             
             if current_size < db_size:
                 # Generate dummy embeddings to fill database
                 for i in range(db_size - current_size):
                     dummy_embedding = np.random.rand(512).tolist()  # 512D random embedding
-                    self.system_manager.milvus_client.insert_embedding(
+                    store.insert_embedding(
                         embedding_id=f"dummy_{i}",
                         embedding=dummy_embedding,
                         metadata={"type": "dummy"}

@@ -30,23 +30,50 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{{ hashFiles('**/requirements*.txt', '**/pyproject.toml') }}}
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements*.txt', '**/pyproject.toml') }}
           restore-keys: ${{ runner.os }}-
 
-      - name: Install dependencies
+      - name: Install core dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          if [ -f pyproject.toml ]; then pip install -e ".[dev]" || pip install -e . || true; fi
+          # Core stack only: heavy ML libs (insightface/tensorflow) are
+          # optional; the system falls back to the offline HaarFace backend.
+          pip install flask flask-cors python-dotenv pydantic requests gunicorn
+          pip install numpy opencv-python-headless Pillow scikit-learn pymilvus
+          pip install matplotlib
+
+      - name: Lint (ruff, non-blocking)
+        run: |
           pip install ruff || true
+          ruff check . --exit-zero || true
 
-      - name: Lint (ruff)
-        run: ruff check . --exit-zero
-
-      - name: Test
+      - name: Run test suite
+        env:
+          FACE_RECOGNITION_LIBRARY: HaarFace
+          VECTOR_STORE_BACKEND: local
+          LOCAL_DB_PATH: /tmp/identifacecore-test.db
+          LOG_FILE: /tmp/identifacecore-test.log
         run: |
           if [ -d tests ] || find . -name "test_*.py" -not -path "./.git/*" | grep -q .; then
-            python -m pytest --maxfail=5 -q || python -m unittest discover -s . -p "test_*.py" || true
+            python -m pytest --maxfail=5 -q || python -m unittest discover -s tests -p "test_*.py" -v
           else
             python -c "import sys; print('No test suite yet — CI smoke check passed')"
           fi
+
+      - name: Smoke test - CLI help (all modes)
+        run: |
+          python run.py --help
+          python run.py server --help
+
+      - name: Smoke test - import integrity
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "backend")
+          from config import Config
+          assert Config.validate_config()
+          from models import FaceRegistrationRequest
+          from security import APIKeyAuth, RateLimiter
+          from local_vector_store import LocalVectorStore
+          print("All modules import cleanly")
+          PY
