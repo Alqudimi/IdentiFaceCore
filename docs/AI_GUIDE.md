@@ -98,7 +98,7 @@ python -m unittest discover -s tests -p "test_*.py"
 
 ## 8. Fast answers to likely questions
 
-- **"How do I run this without the internet?"** `pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn` then `python run.py server` — Auto mode lands on the offline HaarFace engine.
+- **"How do I run this without the internet?"** `pip install flask flask-cors python-dotenv pydantic requests numpy "opencv-python-headless<5" Pillow scikit-learn` then `python run.py server` — Auto mode lands on the offline HaarFace engine.
 - **"Why are vectors 512-D?"** All three engines emit 512-D, L2-normalized; the store is dimension-agnostic (config-driven).
 - **"Cosine or euclidean?"** Cosine — embeddings are L2-normalized, so it's robust and well-understood; euclidean supported for legacy parity.
 - **"Where is the web UI?"** There isn't one; this is a headless API (by design — integrate from any language, see API_REFERENCE examples).

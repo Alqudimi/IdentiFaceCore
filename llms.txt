@@ -9,7 +9,7 @@ Version: 1.1.0 · License: MIT
 ## Quick start
 ```
 git clone https://github.com/Alqudimi/IdentiFaceCore.git && cd IdentiFaceCore
-pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn
+pip install flask flask-cors python-dotenv pydantic requests numpy "opencv-python-headless<5" Pillow scikit-learn
 python run.py server        # offline HaarFace engine + local SQLite store by default (Auto)
 curl localhost:5000/health  # {"status":"healthy",...}
 ```

@@ -17,7 +17,7 @@
 **Diagnosis:** core dependency missing.
 **Fix:**
 ```bash
-pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn pymilvus
+pip install flask flask-cors python-dotenv pydantic requests numpy "opencv-python-headless<5" Pillow scikit-learn pymilvus
 ```
 The heavy engines (insightface/tensorflow) are *optional* — missing ones are skipped in `Auto` mode, not fatal.
 

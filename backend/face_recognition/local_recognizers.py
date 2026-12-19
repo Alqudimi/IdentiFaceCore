@@ -114,6 +114,12 @@ class HaarFaceRecognizer(BaseFaceRecognizer):
         self.engine = LocalEmbeddingEngine()
 
     def load_model(self) -> bool:
+        if not hasattr(cv2, "CascadeClassifier"):
+            logger.error(
+                "This OpenCV build lacks CascadeClassifier (OpenCV 5.x "
+                "removed it). Install OpenCV 4.x: "
+                "pip install 'opencv-python-headless<5'")
+            return False
         try:
             # Prefer the cascade vendored with the repository (works even
             # when the OpenCV build ships without data files), then fall

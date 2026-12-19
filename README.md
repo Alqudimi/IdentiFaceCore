@@ -111,7 +111,7 @@ IdentiFaceCore solves this with three ideas:
 
 ```bash
 git clone https://github.com/Alqudimi/IdentiFaceCore.git && cd IdentiFaceCore
-pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn
+pip install flask flask-cors python-dotenv pydantic requests numpy "opencv-python-headless<5" Pillow scikit-learn
 python run.py server
 ```
 

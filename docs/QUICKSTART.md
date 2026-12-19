@@ -30,7 +30,7 @@ source .venv/bin/activate      # Windows: .venv\Scripts\activate
 **Minimal offline stack** (works instantly, no model downloads):
 
 ```bash
-pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn pymilvus
+pip install flask flask-cors python-dotenv pydantic requests numpy "opencv-python-headless<5" Pillow scikit-learn pymilvus
 ```
 
 **Full stack** (adds InsightFace/DeepFace; downloads models on first run):

@@ -38,8 +38,10 @@ jobs:
           python -m pip install --upgrade pip
           # Core stack only: heavy ML libs (insightface/tensorflow) are
           # optional; the system falls back to the offline HaarFace backend.
+          # OpenCV pinned to 4.x: the 5.x line removes CascadeClassifier
+          # and ships without Haar cascade data files.
           pip install flask flask-cors python-dotenv pydantic requests gunicorn
-          pip install numpy opencv-python-headless Pillow scikit-learn pymilvus
+          pip install "numpy<3" "opencv-python-headless<5" Pillow scikit-learn pymilvus
           pip install matplotlib
 
       - name: Lint (ruff, non-blocking)

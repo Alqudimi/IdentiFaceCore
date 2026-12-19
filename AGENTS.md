@@ -10,7 +10,7 @@ Python 3.10–3.12 REST face-recognition engine. Flask + Pydantic v2 API; plugga
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn pymilvus
+pip install flask flask-cors python-dotenv pydantic requests numpy "opencv-python-headless<5" Pillow scikit-learn pymilvus
 export FACE_RECOGNITION_LIBRARY=HaarFace VECTOR_STORE_BACKEND=local LOCAL_DB_PATH=/tmp/t.db LOG_FILE=/tmp/t.log
 python -m unittest discover -s tests -p "test_*.py"   # must end: OK (skipped=1)
 ```

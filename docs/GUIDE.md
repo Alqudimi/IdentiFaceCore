@@ -57,7 +57,7 @@ Concretely, it provides:
 **Step 1.** (offline core — enough to run everything)
 
 ```bash
-pip install flask flask-cors python-dotenv pydantic requests numpy opencv-python-headless Pillow scikit-learn pymilvus
+pip install flask flask-cors python-dotenv pydantic requests numpy "opencv-python-headless<5" Pillow scikit-learn pymilvus
 ```
 
 **Step 2.** (optional high-accuracy engines)
