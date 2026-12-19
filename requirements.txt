@@ -3,7 +3,7 @@ flask>=2.3.0,<4.0
 flask-cors>=4.0.0,<7.0
 gunicorn>=21.2.0
 python-dotenv>=1.0.0
-pydantic>=2.4.0,<3.0
+pydantic>=2.14.4,<3.0
 requests>=2.31.0
 
 # Numerical / imaging stack (always required)
