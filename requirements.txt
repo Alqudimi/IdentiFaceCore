@@ -29,4 +29,4 @@ deepface>=0.0.79; python_version < "3.13"
 tensorflow>=2.13.0; python_version < "3.13"
 
 # Benchmark / analysis extras
-matplotlib>=3.7.0
+matplotlib>=3.10.9
